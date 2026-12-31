@@ -1,10 +1,10 @@
 {
-  "versionName": "1.0.3",
-  "versionCode": 4,
+  "versionName": "1.0.4",
+  "versionCode": 5,
   "releaseDate": "2026-12-31",
-  "apkUrl": "https://github.com/selo0530/DroidDive/releases/download/v1.0.3/DroidDive-v1.0.3-arm64.apk",
-  "sha256": "07739076c49352e1878bbb2246d03086ccc3f44f37b724883cc50b8b33ee2d19",
-  "apkSizeBytes": 74574312,
-  "changelog": "v1.0.3: Fix Phase 2 act(mode:'turbo') _turbo whitelist & zero-glide 32ms taps, support open_app.package alias and wait.ms delay, hide unused Open Browser button, and expose droiddive:// MCP resource URIs (with droidpod:// backward compatibility).",
-  "changelogKo": "v1.0.3: Phase 2 act(mode:'turbo')의 _turbo 거절 버그 수정 및 무글라이드 32ms 터보 탭 적용, open_app의 package/app 모두 지원, wait의 ms 지연 인자 지원, 홈 화면 브라우저 열기 버튼 숨김, droiddive:// MCP 리소스 URI 제공(droidpod:// 하위 호환 유지)."
+  "apkUrl": "https://github.com/selo0530/DroidDive/releases/download/v1.0.4/DroidDive-v1.0.4-arm64.apk",
+  "sha256": "c0e6d8915497edde6bf96f1296726c5ba90d728fde8070fe9ad192f6e046c6c1",
+  "apkSizeBytes": 205875757,
+  "changelog": "v1.0.4: Restored off-screen background Managed Browser (Cefrium 0.23.0) for AI agents while keeping Home screen clean, and enabled persistent release keystore signing in GitHub Actions so all future versions support seamless in-app self-updates.",
+  "changelogKo": "v1.0.4: AI 에이전트용 백그라운드 관리형 브라우저(Cefrium 0.23.0) 복구(홈 화면은 깔끔하게 유지, 설정→관리형 브라우저에서 제어) 및 GitHub Actions 영구 서명 키 적용(이후 버전부터 앱 내 자동 업데이트 정상 지원)."
 }
