@@ -391,9 +391,8 @@ public class MainActivity extends Activity {
         TextView title = text(getString(R.string.app_name), 20, TEXT, true);
         titleWrap.addView(title);
         String verStr = Updater.currentVersion(this);
-        long verCode = Updater.currentVersionCode(this);
         if (!verStr.isEmpty()) {
-            TextView verBadge = text(getString(R.string.dive_version_badge, verStr, verCode), 11, TEXT_DIM, false);
+            TextView verBadge = text(getString(R.string.dive_version_badge, verStr), 11, TEXT_DIM, false);
             verBadge.setTypeface(Typeface.MONOSPACE);
             titleWrap.addView(verBadge);
         }

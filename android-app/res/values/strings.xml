@@ -684,5 +684,5 @@
     <string name="toast_live_vision_on">Phase 3 Live Vision enabled (changed-region delta + H.264 ready).</string>
     <string name="toast_live_vision_off">Phase 3 Live Vision was not enabled.</string>
     <string name="toast_live_vision_stopped">Phase 3 Live Vision stopped. Using Phase 2.</string>
-    <string name="dive_version_badge">v%1$s (%2$d)</string>
+    <string name="dive_version_badge">v%1$s</string>
 </resources>
