@@ -165,7 +165,7 @@ final class Updater {
     }
 
     /**
-     * DroidSVN-style self-update check: any properly signed DroidDive installation can
+     * Self-update check: any properly signed DroidDive installation can
      * check and install updates whose APK is signed with the exact same certificate
      * (enforced by verify() before committing to PackageInstaller).
      */
@@ -343,7 +343,7 @@ final class Updater {
 
         boolean mfNewerByCode = false;
 
-        // 2) Dual-source DroidSVN-style version.json check (fallback or hotfix override)
+        // 2) Dual-source version.json check (fallback or hotfix override)
         try (Download d = net.open(UpdateRules.MANIFEST_URL)) {
             if (d != null) {
                 ByteArrayOutputStream text = new ByteArrayOutputStream();

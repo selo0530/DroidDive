@@ -24,29 +24,29 @@
 3. **AI 에이전트 자동 선별 + 사용자 수동 지정 (`SKILL.md`)**
    - 기본값은 **자동 선별**: 일반 앱(설정, 카카오톡, 메신저, 쇼핑, 웹)은 **Phase 2**, 게임·캔버스·지도·비정형 UI나 `no_match` 발생 시 **Phase 3**로 자동 승격합니다.
    - 사용자가 *"Phase 2로 진행해"* 또는 *"Phase 3로 진행해"*라고 요청하면 즉시 해당 모드로 고정합니다.
-4. **DroidSVN 스타일 자체 업데이트 & 자동 재실행**
-   - 상단 바에 현재 버전(`v1.0.0 (1)`)을 상시 표시합니다.
+4. **앱 내 자체 업데이트 & 자동 재실행**
+   - 상단 바에 현재 버전(`v1.0.4`)을 상시 표시합니다.
    - `version.json`(main 브랜치) + GitHub Releases 이중 소스 업데이트 확인, SHA-256 + 동일 서명 인증서 검증 후 앱 내 설치 및 `ACTION_MY_PACKAGE_REPLACED` 자동 재실행·완료 토스트를 제공합니다.
-5. **경량 독립 패키지 & 한국어/영어 완전 지원**
-   - 패키지 ID `com.droiddive.app`으로 기존 DroidPod와 같은 기기에 동시 설치 가능하며, 무거운 내장 Chromium(Cefrium)을 제거해 가볍고 빠르게 동작합니다.
+5. **독립 패키지 & 한국어/영어 완전 지원**
+   - 패키지 ID `com.droiddive.app`으로 기존 DroidPod와 같은 기기에 동시 설치 가능하며, 백그라운드 관리형 브라우저(Cefrium)와 한국어/영어 UI를 모두 지원합니다.
 
 ---
 
 ## English Overview
 
-**DroidDive** is a lightweight, standalone Android MCP server APK (built on MIT-licensed [DroidPod](https://github.com/HyunSeob/droidpod)) that brings **Skydive-class speed** to AI agents (Pickle, OpenAI Dots, Meta Muse, Google Gemini, Antigravity) by combining **both Phase 2 and Phase 3 speed engines** plus **changed-region delta streaming** in one app.
+**DroidDive** is a standalone Android MCP server APK (built on MIT-licensed [DroidPod](https://github.com/HyunSeob/droidpod)) that brings **Skydive-class speed** to AI agents (Pickle, OpenAI Dots, Meta Muse, Google Gemini, Antigravity) by combining **both Phase 2 and Phase 3 speed engines**, **changed-region delta streaming**, and **off-screen background managed browsing** in one app.
 
 ### Key Features
 - **Phase 2 — Zero-JS Atomic Micro-Actions & Event-Driven UI Delta (~50–150ms)**
   - `act` MCP tool & `POST /dive/act`: Executes declarative `ops[]` directly in Java with 32ms turbo taps and optimistic `scene_rev` guards (`stale_scene` abort), completely bypassing `libtsgo` typechecking and Goja startup.
   - `dive_delta` MCP tool & `GET /dive/events`: Wakes immediately on Android `AccessibilityEvent`, computes incremental line diffs (`added_lines` / `removed_lines`), and emits `recommended_phase` (`"phase2"` vs `"phase3"`).
 - **Phase 3 — Changed-Region Dirty-Tile Delta Vision & WebRTC H.264**
-  - `DirtyRegionEncoder` + `vision_frame` MCP tool & `GET /dive/vision/stream`: Hashes 64×64 pixel tiles (FNV-1a 64-bit) to transmit **0 bytes** on unchanged frames (`unchanged: true`) or **tight dirty bounding-rect JPEG patches** (`dirty_crop` + `dirty_rects[]`) when ≤65% of the screen changes.
+  - `DirtyRegionEncoder` + `vision_frame` MCP tool & `GET /dive/vision/stream`: Hashes 64×64 pixel tiles (FNV-1a 64-bit) to transmit **0 bytes** on unchanged frames (`unchanged: true`) or **tight dirty bounding-rect JPEG patches** (`delta_mode: "dirty_region"`, `patch_x/y/width/height`) when ≤65% of the screen changes.
   - Optional 1-tap **Live Vision** (`MediaProjection` on a single Android 14+-compliant `VirtualDisplay`) eliminates the 333ms `AccessibilityService.takeScreenshot()` cooldown and streams hardware `MediaCodec` H.264 over WebRTC (`POST /dive/rtc` via Pion WebRTC v4 + `"dive"` DataChannel).
 - **Automatic Phase 2 ↔ Phase 3 Routing + User Override (`SKILL.md`)**
   - Agents automatically choose Phase 2 for accessible native/web UIs and escalate to Phase 3 for games, canvas/OpenGL/Flutter, maps, or untagged icon grids — while always honoring explicit user requests (`"Use Phase 2"`, `"Use Phase 3"`).
-- **DroidSVN-Style In-App Self-Update & Auto-Restart**
-  - Visible version badge (`v1.0.0 (1)`) in the top bar, dual-source update check (`version.json` + GitHub Releases), SHA-256 + signing certificate verification, in-app `PackageInstaller` install, and automatic relaunch with post-update toast.
+- **In-App Self-Update & Auto-Restart**
+  - Visible version badge in the top bar, dual-source update check (`version.json` + GitHub Releases), SHA-256 + signing certificate verification, in-app `PackageInstaller` install, and automatic relaunch with post-update toast.
 - **Bilingual (Korean & English)** UI, notifications, and agent skill documentation.
 
 ---
@@ -59,11 +59,11 @@ flowchart LR
     MCP["tsfunnel (Go MCP + HTTP + Pion WebRTC v4)<br/>/mcp · /dive/act · /dive/events · /dive/vision/stream · /dive/rtc"]
     P2["Phase 2: DiveEngine.java<br/>Zero-JS Atomic Batch + Event-Driven UI Delta"]
     P3["Phase 3: LiveVisionCapture + DirtyRegionEncoder<br/>64x64 Tile Hash Delta + Hardware H.264"]
-    UPD["DroidSVN-Style Updater<br/>version.json + GitHub Releases + Auto-Restart"]
+    UPD["In-App Self-Updater<br/>version.json + GitHub Releases + Auto-Restart"]
 
     Agent <-->|"MCP / SSE / WebRTC"| MCP
     MCP <-->|"Unix Socket RPC"| P2
-    MCP <-->|"Unix Socket + 127.0.0.1:18789 H.264"| P3
+    MCP <-->|"Unix Socket + 127.0.0.1:18889 H.264"| P3
     UPD -.->|"PackageInstaller + MY_PACKAGE_REPLACED"| MCP
 ```
 
@@ -93,18 +93,18 @@ Use [`SKILL.md`](SKILL.md) with your agent:
 cd tsfunnel
 CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -ldflags="-s -w" -o libtsfunnel.so .
 
-# 2. Build Android release APK (requires JDK 17/21 & Android SDK 35/36)
+# 2. Build Android release APK (requires JDK 25 & Android SDK 36)
 cd ../android-app
 ANDROID_HOME=/opt/android-sdk ./gradlew tsfunnelLibrary assembleRelease
 
 # 3. Sign with your persistent release keystore (required for in-app self-updates)
 # Keep your keystore safe — Android only allows self-updates signed with the same key!
-$ANDROID_HOME/build-tools/35.0.0/zipalign -p 4 \
-  build/outputs/apk/release/android-app-release-unsigned.apk \
+$ANDROID_HOME/build-tools/36.0.0/zipalign -p 4 \
+  build/outputs/apk/release/droiddive-release-unsigned.apk \
   DroidDive-aligned.apk
-$ANDROID_HOME/build-tools/35.0.0/apksigner sign \
+$ANDROID_HOME/build-tools/36.0.0/apksigner sign \
   --ks droiddive-release.keystore \
-  --out DroidDive-v1.0.0-arm64.apk \
+  --out DroidDive-v1.0.4-arm64.apk \
   DroidDive-aligned.apk
 ```
 
@@ -113,5 +113,5 @@ $ANDROID_HOME/build-tools/35.0.0/apksigner sign \
 ## Credits & License
 
 - Built on [DroidPod](https://github.com/HyunSeob/droidpod) by HyunSeob (MIT License — see [`LICENSE_DROIDPOD`](LICENSE_DROIDPOD)).
-- Self-update architecture inspired by [DroidSVN](https://github.com/selo0530/DroidSVN).
+- Background managed browser runs on Cefrium (LGPL-3.0-or-later) including CEF and Chromium (BSD-3-Clause).
 - Released under the [MIT License](LICENSE).

@@ -125,7 +125,7 @@ Then immediately call `vision_frame(mode: "delta", base_frame_id: "<last_id>")` 
      - `"sent"` or `"unknown"`: **NEVER blindly retry!** Inspect the current screen (`dive_delta` or `vision_frame`) first to confirm whether the action already happened.
 2. **Sensitive App Guard**:
    - If DroidDive returns `blocked_by: "sensitive_app"` (banking, password managers, auth apps), stop immediately and ask the user to handle it directly. Never try to bypass the guard.
-3. **Self-Update Awareness (DroidSVN-style)**:
+3. **Self-Update Awareness**:
    - `status.update` reports `{ current, version_code, available, latest }`. If `available: true`, you may notify the user or (if permitted) trigger the `update` tool; DroidDive verifies SHA-256 + matching signing certificate and auto-restarts after install.
 4. **Connection Troubleshooting**:
    - If reconnection keeps failing, ask the user to open **Settings → Network → Connection diagnostics** in DroidDive before restarting, tap **Check Public Funnel** if available, and tap **Copy diagnostics** to share only what they choose.

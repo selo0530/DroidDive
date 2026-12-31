@@ -19,13 +19,13 @@ final class UpdateRules {
     static final String RELEASES = "https://github.com/selo0530/DroidDive/releases";
     /** Redirects to the latest release that is neither a draft nor a pre-release. Unlike GitHub's API, it has no hourly limit per address. */
     static final String LATEST = RELEASES + "/latest";
-    /** DroidSVN-style dual-source version manifest on main branch. */
+    /** Dual-source version manifest on main branch. */
     static final String MANIFEST_URL = "https://raw.githubusercontent.com/selo0530/DroidDive/main/version.json";
     static final String SUMS_FILE = "SHA256SUMS.txt";
 
     /**
      * Kept for backwards compatibility; DroidDive verifies downloaded APKs against the
-     * currently installed app's own signing certificate SHA-256 (matching DroidSVN's model).
+     * currently installed app's own signing certificate SHA-256.
      */
     static final String RELEASE_CERT = "";
 
