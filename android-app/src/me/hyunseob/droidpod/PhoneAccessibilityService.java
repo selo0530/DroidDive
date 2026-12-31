@@ -742,7 +742,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         java.util.Iterator<String> it = p.keys();
         while (it.hasNext()) {
             String k = it.next();
-            if (RpcDispatcher.PARAM_CALLER_ID.equals(k)) continue;
+            if (RpcDispatcher.PARAM_CALLER_ID.equals(k) || "_turbo".equals(k)) continue;
             if (allowed.contains(k)) {
                 validateOption(p, k, input, context);
                 continue;
@@ -4052,14 +4052,14 @@ public class PhoneAccessibilityService extends AccessibilityService {
                 throw BridgeException.notSent("out_of_bounds",
                         "(" + tx + "," + ty + ") is outside the " + ctx.width + "x" + ctx.height + " screen.");
             }
-            aimCursor(tx, ty, waitCursor(settleMode));
+            boolean turbo = p.optBoolean("_turbo", false);
+            aimCursor(tx, ty, !turbo && waitCursor(settleMode));
             if (raw) {
                 // aimCursor rechecks Pause and protected windows. Recheck the lock after the glide too.
                 guardInput(false);
             } else {
                 rejectIfCovered(tx, ty, -1, true);
             }
-            boolean turbo = p.optBoolean("_turbo", false);
             if (doubleClick) {
                 cursorPress(tx, ty, DOUBLE_TAP_TOTAL_MS);
                 requireCompleted(doubleTap(tx, ty));
@@ -4076,6 +4076,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
             return out;
         }
 
+        boolean turbo = p.optBoolean("_turbo", false);
         AccessibilityNodeInfo target = nodeId != null
                 ? resolveNode(nodeId)
                 : resolveSelector(sel, longClick, false, p);
@@ -4092,7 +4093,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
             }
             int cx = r.centerX();
             int cy = r.centerY();
-            aimCursor(cx, cy, waitCursor(settleMode));
+            aimCursor(cx, cy, !turbo && waitCursor(settleMode));
             rejectIfCovered(cx, cy, target.getWindowId(), false);
             cursorPress(cx, cy, DOUBLE_TAP_TOTAL_MS);
             requireCompleted(doubleTap(cx, cy));
@@ -4113,7 +4114,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         boolean preferGesture = isWebContentNode(target);
         AccessibilityNodeInfo actionable = actionableAncestor(target, longClick);
         // Either way the input lands on the target's centre; bring the cursor there first.
-        aimCursorAt(target, false, waitCursor(settleMode));
+        aimCursorAt(target, false, !turbo && waitCursor(settleMode));
         long at = now();
         if (!preferGesture && actionable != null) {
             cursorPressNode(target, longClick);
@@ -4146,10 +4147,10 @@ public class PhoneAccessibilityService extends AccessibilityService {
             int cx = r.centerX();
             int cy = r.centerY();
             rejectIfCovered(cx, cy, target.getWindowId(), false);
-            cursorPress(cx, cy, longClick ? LONG_PRESS_MS : TAP_MS);
-            requireCompleted(tap(cx, cy, longClick));
+            cursorPress(cx, cy, longClick ? LONG_PRESS_MS : (turbo ? OWNER_TAP_MS : TAP_MS));
+            requireCompleted(tap(cx, cy, longClick, turbo));
             out.put("outcome", BridgeException.SENT);
-            out.put("method", preferGesture ? "gesture_web" : "gesture_bounds_fallback");
+            out.put("method", preferGesture ? "gesture_web" : (turbo ? "gesture_turbo_bounds" : "gesture_bounds_fallback"));
             out.put("x", cx);
             out.put("y", cy);
             finishAction(out, before, now(), p);

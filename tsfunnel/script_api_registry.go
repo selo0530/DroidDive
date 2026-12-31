@@ -259,7 +259,7 @@ func helpResult(id any, topic string) map[string]any {
 		}
 		return scriptToolResult(id, map[string]any{
 			"namespaces": []string{"phone", "browser", "page"}, "guides": guides,
-			"api_version": scriptAPIVersion, "resource": "droidpod://script-api",
+			"api_version": scriptAPIVersion, "resource": "droiddive://script-api",
 			"hint": "Ask for a namespace, namespace.method or guide topic.",
 		})
 	}

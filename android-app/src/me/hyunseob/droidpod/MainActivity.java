@@ -559,6 +559,7 @@ public class MainActivity extends Activity {
         statusBanner.addView(statusCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         container.addView(statusBanner);
         homeBrowserOpen = browserButton(true);
+        homeBrowserOpen.setVisibility(View.GONE);
         container.addView(homeBrowserOpen, topMargin(12));
 
         // 2) Inline Warning / Persistent Setup Checklist Banner (shown when permissions drop, key nears expiry, or OS killed app)
@@ -1273,7 +1274,9 @@ public class MainActivity extends Activity {
         setEnabled(browserShow, ui.browserOn);
         browserShow.setChecked(ui.browserShowOnPhone);
         setEnabled(browserOpen, ui.browserCanOpen);
+        browserOpen.setVisibility(ui.browserCanOpen ? View.VISIBLE : View.GONE);
         setEnabled(homeBrowserOpen, ui.browserCanOpen);
+        homeBrowserOpen.setVisibility(ui.browserCanOpen ? View.VISIBLE : View.GONE);
         browserStatusRow.setVisibility(ui.browserSupported ? View.VISIBLE : View.GONE);
         setText(browserStatus, BrowserRpc.get(this).localOwner()
                 ? getString(R.string.browser_resume) : ui.browserStatus);

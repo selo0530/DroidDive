@@ -461,7 +461,7 @@ func (s *scriptRun) finish(val goja.Value, ab *scriptAbort) map[string]any {
 		} else if ab.failure != nil && ab.failure.hint != "" && ab.Code == "no_focused_field" {
 			out["hint"] = ab.failure.hint
 		} else if s.outcome() == outcomeSent && ab.Code == "invalid_args" {
-			out["hint"] = "Earlier inputs in this script were sent. Check screen_summary or phone.read() before retrying, and fix the invalid arguments (see droidpod://script-api)."
+			out["hint"] = "Earlier inputs in this script were sent. Check screen_summary or phone.read() before retrying, and fix the invalid arguments (see droiddive://script-api)."
 		}
 		if ab.Call == "type" && s.uncertain {
 			for k, v := range s.editStatus {

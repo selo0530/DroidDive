@@ -303,15 +303,39 @@ final class DiveEngine {
                     }
                     case "wait": {
                         stepMutates = false;
-                        if (!stepParams.has("settle")) stepParams.put("settle", "none");
-                        if (!stepParams.has("return_tree")) stepParams.put("return_tree", false);
-                        stepResult = ax.waitFor(stepParams, deadline);
-                        if (!stepResult.optBoolean("matched", false)) {
-                            throw BridgeException.failed("wait_timeout", "Condition not matched in ops[" + i + "].");
+                        boolean hasCondition = stepParams.has("text") || stepParams.has("text_gone")
+                                || stepParams.has("package") || stepParams.has("desc")
+                                || stepParams.has("hint") || stepParams.has("text_regex")
+                                || stepParams.has("res_id") || stepParams.has("class")
+                                || stepParams.has("editable") || stepParams.has("clickable");
+                        if (!hasCondition && (stepParams.has("ms") || stepParams.has("duration_ms"))) {
+                            int ms = stepParams.has("ms") ? stepParams.optInt("ms", 0) : stepParams.optInt("duration_ms", 0);
+                            if (ms < 0 || ms > 10000) {
+                                throw BridgeException.notSent("invalid_args", "wait.ms must be between 0 and 10000.");
+                            }
+                            long budget = Math.max(0L, deadline - SystemClock.uptimeMillis() - 250L);
+                            long sleepMs = Math.min(ms, budget);
+                            if (sleepMs > 0) SystemClock.sleep(sleepMs);
+                            stepResult = new JSONObject().put("matched", true).put("waited_ms", sleepMs);
+                        } else {
+                            if (stepParams.has("ms") && !stepParams.has("timeout_ms")) {
+                                stepParams.put("timeout_ms", stepParams.remove("ms"));
+                            } else {
+                                stepParams.remove("ms");
+                            }
+                            if (!stepParams.has("settle")) stepParams.put("settle", "none");
+                            if (!stepParams.has("return_tree")) stepParams.put("return_tree", false);
+                            stepResult = ax.waitFor(stepParams, deadline);
+                            if (!stepResult.optBoolean("matched", false)) {
+                                throw BridgeException.failed("wait_timeout", "Condition not matched in ops[" + i + "].");
+                            }
                         }
                         break;
                     }
                     case "open_app": {
+                        if (!stepParams.has("app") && stepParams.has("package")) {
+                            stepParams.put("app", stepParams.remove("package"));
+                        }
                         if (!stepParams.has("settle")) stepParams.put("settle", stepSettle);
                         if (!stepParams.has("return_tree")) stepParams.put("return_tree", false);
                         stepResult = dispatcher.openAppFromDive(stepParams, deadline);

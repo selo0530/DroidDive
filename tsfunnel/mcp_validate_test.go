@@ -343,12 +343,12 @@ func TestMCPResourcesListReadAndErrors(t *testing.T) {
 		listResp := app.handleRPC(ctx, map[string]any{"jsonrpc": "2.0", "id": 2, "method": "resources/list"})
 		list := listResp["result"].(map[string]any)["resources"].([]map[string]any)
 		want := map[string]string{
-			"droidpod://guide":                     guideResourceText + "\n" + migrationResourceText,
-			"droidpod://script-api":                scriptGuide(""),
-			"droidpod://guide/phone":               phoneWorkflow,
-			"droidpod://guide/browser":             browserWorkflow,
-			"droidpod://guide/handoff-and-scripts": handoffWorkflow,
-			"droidpod://guide/ops":                 opsWorkflow,
+			"droiddive://guide":                     guideResourceText + "\n" + migrationResourceText,
+			"droiddive://script-api":                scriptGuide(""),
+			"droiddive://guide/phone":               phoneWorkflow,
+			"droiddive://guide/browser":             browserWorkflow,
+			"droiddive://guide/handoff-and-scripts": handoffWorkflow,
+			"droiddive://guide/ops":                 opsWorkflow,
 		}
 		for _, r := range list {
 			uri := r["uri"].(string)
@@ -365,12 +365,21 @@ func TestMCPResourcesListReadAndErrors(t *testing.T) {
 				t.Errorf("caller %s: unexpected resource or contents for %s", caller.ClientID, uri)
 			}
 			delete(want, uri)
-			if uri == "droidpod://guide" && (!strings.Contains(body, "## Input migration") || !strings.Contains(body, "timeout_ms")) {
+			if uri == "droiddive://guide" && (!strings.Contains(body, "## Input migration") || !strings.Contains(body, "timeout_ms")) {
 				t.Errorf("%s must explain input migration on request", uri)
 			}
 		}
 		for uri := range want {
 			t.Errorf("caller %s: missing resource %s", caller.ClientID, uri)
+		}
+		// Legacy droidpod:// alias must still resolve cleanly.
+		legacyResp := app.handleRPC(ctx, map[string]any{
+			"jsonrpc": "2.0", "id": 31, "method": "resources/read",
+			"params": map[string]any{"uri": "droidpod://guide"},
+		})
+		legacyContents := legacyResp["result"].(map[string]any)["contents"].([]map[string]any)
+		if len(legacyContents) != 1 || legacyContents[0]["uri"] != "droidpod://guide" {
+			t.Fatalf("legacy alias read failed: %v", legacyResp)
 		}
 	}
 
@@ -385,7 +394,7 @@ func TestMCPResourcesListReadAndErrors(t *testing.T) {
 	if missingURI["error"].(map[string]any)["code"] != -32602 {
 		t.Errorf("missing uri = %v, want -32602", missingURI)
 	}
-	unknownURI := app.handleRPC(context.Background(), map[string]any{"jsonrpc": "2.0", "id": 6, "method": "resources/read", "params": map[string]any{"uri": "droidpod://nope"}})
+	unknownURI := app.handleRPC(context.Background(), map[string]any{"jsonrpc": "2.0", "id": 6, "method": "resources/read", "params": map[string]any{"uri": "droiddive://nope"}})
 	if unknownURI["error"].(map[string]any)["code"] != -32002 {
 		t.Errorf("unknown uri = %v, want -32002", unknownURI)
 	}
@@ -402,8 +411,8 @@ func TestMCPResourcesListReadAndErrors(t *testing.T) {
 	}
 	for code, want := range map[string]string{
 		"invalid_args":        "tools/list",
-		"script_error":        "droidpod://script-api",
-		"script_syntax_error": "droidpod://script-api",
+		"script_error":        "droiddive://script-api",
+		"script_syntax_error": "droiddive://script-api",
 	} {
 		if h := errorHints[code]; !strings.Contains(h, want) {
 			t.Errorf("errorHints[%s] = %q, want %q", code, h, want)

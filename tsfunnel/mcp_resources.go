@@ -3,6 +3,7 @@ package main
 import (
 	_ "embed"
 	"log"
+	"strings"
 )
 
 //go:embed guides/guide.md
@@ -38,7 +39,7 @@ type mcpResource struct {
 // The resource name doubles as the help topic.
 func workflowGuide(topic, title, description, text string) mcpResource {
 	return mcpResource{
-		URI: "droidpod://guide/" + topic, Name: "guide:" + topic,
+		URI: "droiddive://guide/" + topic, Name: "guide:" + topic,
 		Title: title, Description: description, MimeType: "text/markdown", Text: text,
 	}
 }
@@ -47,22 +48,22 @@ var workflowGuides = []mcpResource{
 	workflowGuide("phone", "Android Phone and Notifications", "Open apps, select controls, type, capture images and act on notifications.", phoneWorkflow),
 	workflowGuide("browser", "Managed Browser", "Start and resume browser tasks, navigate tabs and act on snapshot refs.", browserWorkflow),
 	workflowGuide("handoff-and-scripts", "Owner Handoff and Saved Scripts", "Invite the owner, verify return and manage shared TypeScript scripts.", handoffWorkflow),
-	workflowGuide("ops", "Files, Updates and Connection Diagnostics", "Transfer Android files, update DroidPod and investigate connection failures.", opsWorkflow),
+	workflowGuide("ops", "Files, Updates and Connection Diagnostics", "Transfer Android files, update DroidDive and investigate connection failures.", opsWorkflow),
 }
 
 var mcpResources = append([]mcpResource{
 	{
-		URI:         "droidpod://guide",
+		URI:         "droiddive://guide",
 		Name:        "guide",
-		Title:       "DroidPod Usage Guide",
-		Description: "Start with DroidPod 1.0, choose a workflow guide, run checked TypeScript and recover from uncertain outcomes.",
+		Title:       "DroidDive Usage Guide",
+		Description: "Start with DroidDive Phase 2/3, auto-select turbo tree vs changed-region delta vision, run checked TypeScript and recover from uncertain outcomes.",
 		MimeType:    "text/markdown",
 		Text:        guideResourceText + "\n" + migrationResourceText,
 	},
 	{
-		URI:         "droidpod://script-api",
+		URI:         "droiddive://script-api",
 		Name:        "script-api",
-		Title:       "DroidPod Script API Reference",
+		Title:       "DroidDive Script API Reference",
 		Description: "Checked TypeScript methods, defaults, recovery and examples for phone and browser.",
 		MimeType:    "text/markdown",
 	},
@@ -99,22 +100,27 @@ func readMCPResource(id any, params map[string]any, caller rpcCaller, hasCaller 
 			"error":   map[string]any{"code": -32602, "message": "Invalid params: uri must be a non-empty string"},
 		}
 	}
+	// Accept both droiddive:// (primary) and droidpod:// (legacy alias).
+	canonical := uri
+	if rest, legacy := strings.CutPrefix(uri, "droidpod://"); legacy {
+		canonical = "droiddive://" + rest
+	}
 	for _, r := range mcpResources {
-		if r.URI == uri {
+		if r.URI == canonical {
 			if r.Name == "script-api" {
 				r.Text = scriptGuide("")
 			}
 			if hasCaller {
-				log.Printf("[MCP] resources/read %s (client=%s)", r.URI, caller.ClientID)
+				log.Printf("[MCP] resources/read %s (client=%s)", uri, caller.ClientID)
 			} else {
-				log.Printf("[MCP] resources/read %s", r.URI)
+				log.Printf("[MCP] resources/read %s", uri)
 			}
 			return map[string]any{
 				"jsonrpc": "2.0",
 				"id":      id,
 				"result": map[string]any{
 					"contents": []map[string]any{{
-						"uri":      r.URI,
+						"uri":      uri,
 						"mimeType": r.MimeType,
 						"text":     r.Text,
 					}},
