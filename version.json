@@ -1,10 +1,10 @@
 {
-  "versionName": "1.0.2",
-  "versionCode": 3,
+  "versionName": "1.0.3",
+  "versionCode": 4,
   "releaseDate": "2026-12-31",
-  "apkUrl": "https://github.com/selo0530/DroidDive/releases/download/v1.0.2/DroidDive-v1.0.2-arm64.apk",
-  "sha256": "50ea63c78d76acb64ec04e44947defb05697f0441c08b93eb81fd245467ffad7",
+  "apkUrl": "https://github.com/selo0530/DroidDive/releases/download/v1.0.3/DroidDive-v1.0.3-arm64.apk",
+  "sha256": "07739076c49352e1878bbb2246d03086ccc3f44f37b724883cc50b8b33ee2d19",
   "apkSizeBytes": 74574312,
-  "changelog": "v1.0.2: Simplified top-bar version badge to show only v1.0.2 (removed parenthesized versionCode).",
-  "changelogKo": "v1.0.2: 상단 버전 표시에서 괄호 안 숫자(versionCode)를 제거해 v1.0.2만 깔끔하게 표시합니다."
+  "changelog": "v1.0.3: Fix Phase 2 act(mode:'turbo') _turbo whitelist & zero-glide 32ms taps, support open_app.package alias and wait.ms delay, hide unused Open Browser button, and expose droiddive:// MCP resource URIs (with droidpod:// backward compatibility).",
+  "changelogKo": "v1.0.3: Phase 2 act(mode:'turbo')의 _turbo 거절 버그 수정 및 무글라이드 32ms 터보 탭 적용, open_app의 package/app 모두 지원, wait의 ms 지연 인자 지원, 홈 화면 브라우저 열기 버튼 숨김, droiddive:// MCP 리소스 URI 제공(droidpod:// 하위 호환 유지)."
 }
