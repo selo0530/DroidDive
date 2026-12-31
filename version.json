@@ -1,10 +1,10 @@
 {
-  "versionName": "1.0.1",
-  "versionCode": 2,
+  "versionName": "1.0.2",
+  "versionCode": 3,
   "releaseDate": "2026-12-31",
-  "apkUrl": "https://github.com/selo0530/DroidDive/releases/download/v1.0.1/DroidDive-v1.0.1-arm64.apk",
-  "sha256": "5f3710af2c3c4283ad70910046e2f4cbb04d9e8e31916ad1361cee01e6b5fcfe",
+  "apkUrl": "https://github.com/selo0530/DroidDive/releases/download/v1.0.2/DroidDive-v1.0.2-arm64.apk",
+  "sha256": "50ea63c78d76acb64ec04e44947defb05697f0441c08b93eb81fd245467ffad7",
   "apkSizeBytes": 74574312,
-  "changelog": "Hotfix v1.0.1: Isolate DroidDive loopback ports (18887-18889) from DroidPod so pairing works side-by-side, fix BridgeService.PACKAGE to com.droiddive.app, change default Tailscale hostname to droiddive, and rebrand OAuth UI strings.",
-  "changelogKo": "핫픽스 v1.0.1: 기존 DroidPod와 동시 실행 시 로컬 포트 충돌로 페어링이 실패하던 문제 해결(포트 18887~18889 분리), 자체 패키지 ID(com.droiddive.app) 보호 보정, 기본 Tailscale 호스트명을 droiddive로 변경, OAuth 승인 화면 DroidDive 문구 적용."
+  "changelog": "v1.0.2: Simplified top-bar version badge to show only v1.0.2 (removed parenthesized versionCode).",
+  "changelogKo": "v1.0.2: 상단 버전 표시에서 괄호 안 숫자(versionCode)를 제거해 v1.0.2만 깔끔하게 표시합니다."
 }
