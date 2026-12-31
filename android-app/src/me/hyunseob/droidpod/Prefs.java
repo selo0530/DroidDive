@@ -42,7 +42,7 @@ final class Prefs {
     public static final String KEY_WEBHOOK_SECRET = "webhook_secret";
     /** Optional comma-separated package filter; empty pushes every app the guard allows. */
     public static final String KEY_WEBHOOK_PACKAGES = "webhook_packages";
-    public static final String DEFAULT_HOSTNAME = "droidpod";
+    public static final String DEFAULT_HOSTNAME = "droiddive";
     /** Set by MainActivity once the initial 5-step setup has completed at least once. */
     public static final String KEY_SETUP_COMPLETED = "setup_completed_once";
     /** Set when the user requests a Tailscale node reset; cleared only after tsnet state is deleted. */

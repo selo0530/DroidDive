@@ -18,7 +18,7 @@ import (
 	"github.com/pion/webrtc/v4/pkg/media"
 )
 
-const h264LoopbackAddr = "127.0.0.1:18789"
+const h264LoopbackAddr = "127.0.0.1:18889"
 
 // POST /dive/rtc — Phase 3 Full-Duplex Pion WebRTC endpoint for real-time AI agents.
 // Accepts an SDP offer (JSON: {"sdp":"...","video":true,"events":true}) with Bearer OAuth,

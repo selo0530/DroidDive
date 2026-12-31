@@ -43,7 +43,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 final class LiveVisionCapture {
     private static final String TAG = "DroidDiveVision";
-    static final int H264_LOOPBACK_PORT = 18789;
+    static final int H264_LOOPBACK_PORT = 18889;
     private static final int MAX_LONG_EDGE = 720;
     private static final int H264_FPS = 20;
     private static final int H264_BITRATE = 1_200_000;

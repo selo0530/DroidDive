@@ -398,7 +398,7 @@ func TestPauseBlocksAccessUntilResumed(t *testing.T) {
 	}
 	page, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
-	if resp.StatusCode != http.StatusServiceUnavailable || !strings.Contains(string(page), "DroidPod is currently paused on the phone.") {
+	if resp.StatusCode != http.StatusServiceUnavailable || !strings.Contains(string(page), "DroidDive is currently paused on the phone.") {
 		t.Errorf("GET /oauth/authorize while paused: status %d\n%s", resp.StatusCode, page)
 	}
 	if strings.Contains(string(page), `name="pairing_code"`) {
@@ -406,7 +406,7 @@ func TestPauseBlocksAccessUntilResumed(t *testing.T) {
 	}
 	presp, pbody := postAuthorize(t, srv, authorizeForm(clientID, testCode))
 	if presp.StatusCode != http.StatusServiceUnavailable || presp.Header.Get("Location") != "" ||
-		!strings.Contains(pbody, "DroidPod is currently paused on the phone.") {
+		!strings.Contains(pbody, "DroidDive is currently paused on the phone.") {
 		t.Errorf("POST /oauth/authorize while paused: status %d, want 503 without a redirect", presp.StatusCode)
 	}
 	for name, form := range map[string]url.Values{

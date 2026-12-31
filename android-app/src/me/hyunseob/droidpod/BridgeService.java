@@ -36,16 +36,16 @@ import java.util.concurrent.TimeUnit;
 import org.json.JSONObject;
 
 public class BridgeService extends Service {
-    private static final String TAG = "DroidPod";
-    public static final String PACKAGE = "me.hyunseob.droidpod";
+    private static final String TAG = "DroidDive";
+    public static final String PACKAGE = "com.droiddive.app";
     /** Restart tsfunnel even when hostname and auth key are unchanged (the UI's explicit restart). */
     public static final String EXTRA_FORCE_RESTART = "force_restart";
-    public static final String CHANNEL_ID = "droidpod_channel";
-    public static final String ALERT_CHANNEL_ID = "droidpod_alerts";
+    public static final String CHANNEL_ID = "droiddive_channel";
+    public static final String ALERT_CHANNEL_ID = "droiddive_alerts";
     private static final int ALERT_NOTIFICATION_ID = 2;
-    static final int LOCAL_RPC_PORT = 18787;
+    static final int LOCAL_RPC_PORT = 18887;
     /** tsfunnel's loopback control API (connected clients, revoke, pause). */
-    static final int LOCAL_CONTROL_PORT = 18788;
+    static final int LOCAL_CONTROL_PORT = 18888;
 
     // What the activity and the accessibility service read about this service
     // lives in BridgeState, as one value that is replaced as a whole.
