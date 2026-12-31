@@ -1,0 +1,23 @@
+# Android / Gradle build outputs
+android-app/build/
+android-app/.gradle/
+android-app/local.properties
+*.apk
+*.aab
+*.idsig
+SHA256SUMS.txt
+
+# Signing keys & secrets (NEVER commit!)
+*.keystore
+*.jks
+keystore.properties
+
+# Go build outputs
+tsfunnel/libtsfunnel.so
+tsfunnel/*.test
+
+# Dist & OS artifacts
+dist/
+.DS_Store
+*.swp
+*.swo

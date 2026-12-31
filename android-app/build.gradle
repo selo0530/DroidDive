@@ -1,0 +1,137 @@
+import java.util.regex.Pattern
+
+plugins {
+    id 'com.android.application' version '8.6.1'
+}
+
+def targetAbi = providers.gradleProperty('targetAbi')
+        .orElse(providers.environmentVariable('TARGET_ABI')).getOrElse('arm64-v8a')
+if (!(targetAbi in ['arm64-v8a', 'armeabi-v7a', 'x86_64'])) {
+    throw new GradleException("TARGET_ABI must be arm64-v8a, armeabi-v7a or x86_64 (got: $targetAbi).")
+}
+
+def manifestText = providers.fileContents(layout.projectDirectory.file('AndroidManifest.xml')).asText.get()
+def fromManifest = { String name ->
+    def found = Pattern.compile("android:$name=\"([^\"]+)\"").matcher(manifestText)
+    if (!found.find()) throw new GradleException("AndroidManifest.xml has no android:$name.")
+    found.group(1)
+}
+
+android {
+    namespace = 'me.hyunseob.droidpod'
+    compileSdk = providers.gradleProperty('compileSdk').getOrElse('36').toInteger()
+    buildToolsVersion = providers.gradleProperty('buildTools').getOrElse('35.0.0')
+
+    defaultConfig {
+        applicationId = 'com.droiddive.app'
+        minSdk = fromManifest('minSdkVersion').toInteger()
+        targetSdk = fromManifest('targetSdkVersion').toInteger()
+        versionCode = fromManifest('versionCode').toInteger()
+        versionName = fromManifest('versionName')
+        ndk { abiFilters targetAbi }
+    }
+
+    sourceSets {
+        main {
+            manifest.srcFile 'AndroidManifest.xml'
+            java.srcDirs = ['src']
+            res.srcDirs = ['res']
+            assets.srcDirs = ['assets']
+            resources.srcDirs = []
+        }
+    }
+
+    androidResources {
+        noCompress += 'libtsfunnel.so'
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+        encoding = 'UTF-8'
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled = false
+            proguardFiles 'proguard-rules.pro'
+            vcsInfo.include = false
+        }
+    }
+
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+            keepDebugSymbols += '**/*.so'
+        }
+        dex { useLegacyPackaging = true }
+    }
+
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
+}
+
+androidComponents {
+    beforeVariants(selector().withBuildType('debug')) { it.enable = false }
+}
+
+abstract class TsfunnelLibrary extends DefaultTask {
+    @InputFiles
+    @PathSensitive(PathSensitivity.NONE)
+    abstract ConfigurableFileCollection getBinary()
+
+    @Input
+    abstract Property<String> getAbi()
+
+    @OutputDirectory
+    abstract DirectoryProperty getOutput()
+
+    static String abiOf(File file) {
+        def header = new byte[20]
+        def read = file.withInputStream { it.readNBytes(header, 0, 20) }
+        def hex = header.encodeHex().toString()
+        if (read < 20 || !hex.startsWith('7f454c46')) return 'not an ELF binary'
+        def kind = "${hex[8..9]}:${hex[10..11]}:${hex[36..39]}".toString()
+        switch (kind) {
+            case '02:01:b700': return 'arm64-v8a'
+            case '01:01:2800': return 'armeabi-v7a'
+            case '02:01:3e00': return 'x86_64'
+            default: return "unsupported ELF (class:data:machine=$kind)"
+        }
+    }
+
+    @TaskAction
+    void packageBinary() {
+        def bin = binary.singleFile
+        if (!bin.isFile()) {
+            throw new GradleException("${bin} not found. Build libtsfunnel.so for ${abi.get()} first.")
+        }
+        def got = abiOf(bin)
+        if (got != abi.get()) {
+            throw new GradleException("libtsfunnel.so is for $got, not ${abi.get()}.")
+        }
+        def dest = output.dir(abi.get()).get().asFile
+        dest.mkdirs()
+        dest.listFiles()?.each { it.delete() }
+        def out = new File(dest, 'libtsfunnel.so')
+        out.bytes = bin.bytes
+        out.setExecutable(true, false)
+    }
+}
+
+def tsfunnelTask = tasks.register('tsfunnelLibrary', TsfunnelLibrary) {
+    binary.from(file('../tsfunnel/libtsfunnel.so'))
+    abi.set(targetAbi)
+    output.set(layout.buildDirectory.dir("generated/tsfunnel/$targetAbi"))
+}
+
+androidComponents.onVariants(androidComponents.selector().all()) { variant ->
+    variant.sources.jniLibs.addGeneratedSourceDirectory(tsfunnelTask, { it.output })
+}
