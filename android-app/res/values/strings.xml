@@ -669,7 +669,7 @@
     <string name="toast_browser_cleared">The browser\'s cookies and site data were deleted.</string>
     <string name="toast_browser_failed">Could not finish this. Try again.</string>
     <string name="licenses_title">Open-source licenses</string>
-    <string name="licenses_desc">DroidDive builds on DroidPod (MIT) and adds Phase 2/3 speed automation, dirty-region delta streaming, and DroidSVN-style self-updates.</string>
+    <string name="licenses_desc">DroidDive builds on DroidPod (MIT) and runs its background managed browser on Cefrium (LGPL-3.0-or-later), which includes CEF and Chromium (BSD-3-Clause).</string>
     <string name="activity_tool_help">Looked up how to use the tools</string>
     <string name="activity_tool_request_control">Asked you to take control</string>
 

@@ -1,7 +1,8 @@
 import java.util.regex.Pattern
 
 plugins {
-    id 'com.android.application' version '8.6.1'
+    id 'com.android.application' version '9.4.1'
+    id 'com.cefrium' version '0.23.0'
 }
 
 def targetAbi = providers.gradleProperty('targetAbi')
@@ -20,7 +21,7 @@ def fromManifest = { String name ->
 android {
     namespace = 'me.hyunseob.droidpod'
     compileSdk = providers.gradleProperty('compileSdk').getOrElse('36').toInteger()
-    buildToolsVersion = providers.gradleProperty('buildTools').getOrElse('35.0.0')
+    buildToolsVersion = providers.gradleProperty('buildTools').getOrElse('36.0.0')
 
     defaultConfig {
         applicationId = 'com.droiddive.app'
@@ -33,7 +34,7 @@ android {
 
     sourceSets {
         main {
-            manifest.srcFile 'AndroidManifest.xml'
+            manifest.srcFile 'engine-manifest.xml'
             java.srcDirs = ['src']
             res.srcDirs = ['res']
             assets.srcDirs = ['assets']
@@ -42,8 +43,12 @@ android {
     }
 
     androidResources {
+        localeFilters += fileTree('res').matching { include 'values-*/strings.xml' }.files
+                .collect { it.parentFile.name - 'values-' }.toSorted()
         noCompress += 'libtsfunnel.so'
     }
+
+    enableKotlin = false
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -80,6 +85,11 @@ android {
 
 androidComponents {
     beforeVariants(selector().withBuildType('debug')) { it.enable = false }
+}
+
+dependencies {
+    implementation 'com.cefrium:cefrium-sdk-core:0.23.0'
+    implementation "com.cefrium:cefrium-native-codecs-$targetAbi:0.23.0"
 }
 
 abstract class TsfunnelLibrary extends DefaultTask {
@@ -126,6 +136,32 @@ abstract class TsfunnelLibrary extends DefaultTask {
     }
 }
 
+abstract class OwnManifest extends DefaultTask {
+    @InputFile
+    @PathSensitive(PathSensitivity.NONE)
+    abstract RegularFileProperty getSource()
+
+    @OutputFile
+    abstract RegularFileProperty getOutput()
+
+    @TaskAction
+    void write() {
+        def text = source.get().asFile.getText('UTF-8')
+        text = text.replaceFirst(/\s+package="[^"]*"/, '')
+        [/(?m)^\s*<uses-sdk\b[^>]*\/>\s*?\n/, /\s+android:versionCode="[^"]*"/,
+                /\s+android:versionName="[^"]*"/].each {
+            def without = text.replaceFirst(it, '')
+            if (without == text) throw new GradleException("AndroidManifest.xml has nothing that matches $it")
+            text = without
+        }
+        output.get().asFile.setText(text, 'UTF-8')
+    }
+}
+
+def ownManifest = tasks.register('ownManifest', OwnManifest) {
+    source = layout.projectDirectory.file('AndroidManifest.xml')
+}
+
 def tsfunnelTask = tasks.register('tsfunnelLibrary', TsfunnelLibrary) {
     binary.from(file('../tsfunnel/libtsfunnel.so'))
     abi.set(targetAbi)
@@ -134,4 +170,11 @@ def tsfunnelTask = tasks.register('tsfunnelLibrary', TsfunnelLibrary) {
 
 androidComponents.onVariants(androidComponents.selector().all()) { variant ->
     variant.sources.jniLibs.addGeneratedSourceDirectory(tsfunnelTask, { it.output })
+    variant.sources.manifests.addGeneratedManifestFile(ownManifest, { it.output })
+}
+
+tasks.configureEach { task ->
+    if (task.name.startsWith('generateCefriumJavalessManifest')) {
+        task.doLast { task.outputFile.get().asFile.text = '<manifest><application /></manifest>' }
+    }
 }

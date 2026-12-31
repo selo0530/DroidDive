@@ -27,6 +27,7 @@ import me.hyunseob.droidpod.browser.BrowserSessionManager.Status;
 import me.hyunseob.droidpod.browser.BrowserSessionManager.Summary;
 import me.hyunseob.droidpod.browser.BrowserSessionManager.TabInfo;
 import me.hyunseob.droidpod.browser.BrowserSessionManager.Target;
+import me.hyunseob.droidpod.browser.CefriumBrowserEngine;
 import me.hyunseob.droidpod.browser.ManagedBrowserEngine;
 import me.hyunseob.droidpod.browser.ManagedBrowserEngine.Mode;
 import me.hyunseob.droidpod.browser.ManagedBrowserEngine.OwnerInput;
@@ -140,7 +141,9 @@ final class BrowserRpc {
 
     static synchronized BrowserRpc get(Context ctx) {
         if (shared == null) {
-            shared = new BrowserRpc(ctx, new UnavailableBrowserEngine("lightweight_build"));
+            // The engine's classes are not even loaded where they cannot run.
+            shared = new BrowserRpc(ctx, Build.VERSION.SDK_INT < ManagedBrowserEngine.MIN_ANDROID_API
+                    ? new UnavailableBrowserEngine("android_version") : new CefriumBrowserEngine(ctx));
         }
         return shared;
     }

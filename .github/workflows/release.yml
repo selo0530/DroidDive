@@ -7,12 +7,15 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag to attach APK assets (e.g. v1.0.0)'
+        description: 'Release tag to attach APK assets (e.g. v1.0.4)'
         required: true
-        default: 'v1.0.0'
+        default: 'v1.0.4'
 
 permissions:
   contents: write
+
+env:
+  GRADLE_OPTS: -Dorg.gradle.internal.repository.initial.backoff=10000
 
 jobs:
   build-apk:
@@ -27,11 +30,11 @@ jobs:
           go-version-file: tsfunnel/go.mod
           cache-dependency-path: tsfunnel/go.sum
 
-      - name: Set up JDK 21
-        uses: actions/setup-java@v4
+      - name: Set up JDK 25
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '25'
 
       - name: Cross-compile tsfunnel (android/arm64)
         working-directory: tsfunnel
@@ -39,12 +42,12 @@ jobs:
           CGO_ENABLED=0 GOOS=android GOARCH=arm64 go build -ldflags="-s -w" -o libtsfunnel.so .
           ls -lh libtsfunnel.so
 
-      - name: Ensure Android SDK 36 & Build-Tools 35.0.0
+      - name: Ensure Android SDK 36 & Build-Tools 36.0.0
         run: |
           SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
-          yes | "${SDK}/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0" >/dev/null || true
+          yes | "${SDK}/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" >/dev/null || true
 
-      - name: Build Android Release APK
+      - name: Build Android Release APK (with Cefrium Managed Browser)
         working-directory: android-app
         run: |
           chmod +x gradlew
@@ -57,6 +60,11 @@ jobs:
           KEY_ALIAS: ${{ secrets.DROIDDIVE_KEY_ALIAS }}
           KEY_PASS: ${{ secrets.DROIDDIVE_KEY_PASSWORD }}
         run: |
+          if [ -z "${KEYSTORE_BASE64}" ] || [ -z "${KEYSTORE_PASS}" ]; then
+            echo "ERROR: DROIDDIVE_KEYSTORE_BASE64 / DROIDDIVE_KEYSTORE_PASSWORD secrets must be configured for persistent signing!"
+            exit 1
+          fi
+
           TAG="${GITHUB_REF_NAME}"
           if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
             TAG="${{ github.event.inputs.tag }}"
@@ -65,22 +73,13 @@ jobs:
           mkdir -p dist
 
           KS="android-app/release.keystore"
-          if [ -n "${KEYSTORE_BASE64}" ]; then
-            echo "${KEYSTORE_BASE64}" | base64 -d > "${KS}"
-            ALIAS="${KEY_ALIAS:-droiddive}"
-            SPASS="${KEYSTORE_PASS}"
-            KPASS="${KEY_PASS:-$KEYSTORE_PASS}"
-          else
-            ALIAS="droiddive"
-            SPASS="droiddive-ci-release"
-            KPASS="droiddive-ci-release"
-            keytool -genkeypair -v -keystore "${KS}" -storetype PKCS12 \
-              -alias "${ALIAS}" -keyalg RSA -keysize 2048 -validity 10000 \
-              -storepass "${SPASS}" -keypass "${KPASS}" \
-              -dname "CN=DroidDive, OU=Mobile, O=DroidDive, L=Seoul, ST=Seoul, C=KR"
-          fi
+          echo "${KEYSTORE_BASE64}" | base64 -d > "${KS}"
+          ALIAS="${KEY_ALIAS:-droiddive}"
+          SPASS="${KEYSTORE_PASS}"
+          KPASS="${KEY_PASS:-$KEYSTORE_PASS}"
 
-          BT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools/35.0.0"
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          BT=$(ls -d "${SDK}/build-tools/"* | sort -V | tail -n 1)
           UNSIGNED=$(ls android-app/build/outputs/apk/release/*-release-unsigned.apk | head -n 1)
           "${BT}/zipalign" -p 4 "${UNSIGNED}" dist/aligned.apk
           "${BT}/apksigner" sign \
@@ -93,8 +92,8 @@ jobs:
             --v3-signing-enabled true \
             --out "dist/DroidDive-v${VER}-arm64.apk" \
             dist/aligned.apk
-          rm -f dist/aligned.apk "dist/DroidDive-v${VER}-arm64.apk.idsig"
-          "${BT}/apksigner" verify --verbose "dist/DroidDive-v${VER}-arm64.apk"
+          rm -f dist/aligned.apk "dist/DroidDive-v${VER}-arm64.apk.idsig" "${KS}"
+          "${BT}/apksigner" verify --verbose --print-certs "dist/DroidDive-v${VER}-arm64.apk"
 
           (cd dist && sha256sum "DroidDive-v${VER}-arm64.apk" > SHA256SUMS.txt)
           python3 -c '

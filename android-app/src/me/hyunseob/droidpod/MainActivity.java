@@ -1275,8 +1275,7 @@ public class MainActivity extends Activity {
         browserShow.setChecked(ui.browserShowOnPhone);
         setEnabled(browserOpen, ui.browserCanOpen);
         browserOpen.setVisibility(ui.browserCanOpen ? View.VISIBLE : View.GONE);
-        setEnabled(homeBrowserOpen, ui.browserCanOpen);
-        homeBrowserOpen.setVisibility(ui.browserCanOpen ? View.VISIBLE : View.GONE);
+        homeBrowserOpen.setVisibility(View.GONE);
         browserStatusRow.setVisibility(ui.browserSupported ? View.VISIBLE : View.GONE);
         setText(browserStatus, BrowserRpc.get(this).localOwner()
                 ? getString(R.string.browser_resume) : ui.browserStatus);
