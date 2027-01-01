@@ -71,7 +71,7 @@ public final class AgentOverlay {
     public static final String WINDOW_TITLE = "DroidPodOverlay";
 
     // ------------------------------------------------------------- lifecycle
-    private static final long DEFAULT_IDLE_TTL_MS = 10_000L;
+    private static final long DEFAULT_IDLE_TTL_MS = 60_000L;
     /** Master fade when control begins / when the lease expires. */
     private static final long FADE_IN_MS = 180L;
     private static final long FADE_OUT_MS = 240L;
@@ -310,6 +310,7 @@ public final class AgentOverlay {
     private long shownAt;
     private long fadeOutAt;
     private long activeUntil;
+    private long expireAt;
 
     private final Runnable expireTask = this::beginFadeOut;
     private final Runnable detachTask = this::detachNow;
@@ -352,6 +353,7 @@ public final class AgentOverlay {
         if (fresh) {
             visible = true;
             shownAt = now;
+            expireAt = 0L;
         }
         shownHint = true;
         currentOwner = owner;
@@ -416,13 +418,24 @@ public final class AgentOverlay {
 
     /** The action finished; the overlay stays in its held state until the lease runs out. */
     public void onActionEnd(long leaseTtlMs) {
+        final boolean explicitRelease = leaseTtlMs == 1L;
         final long holdMs = leaseTtlMs > 0 ? leaseTtlMs : DEFAULT_IDLE_TTL_MS;
         main.post(() -> {
             if (browser) return; // A late phone lease expiry cannot end a watch.
             inFlight = false;
             if (!visible) return;
+            long now = SystemClock.uptimeMillis();
+            long delayMs;
+            if (explicitRelease) {
+                expireAt = now + 1L;
+                delayMs = 1L;
+            } else {
+                long candidate = now + holdMs;
+                if (candidate > expireAt) expireAt = candidate;
+                delayMs = Math.max(1L, expireAt - now);
+            }
             main.removeCallbacks(expireTask);
-            main.postDelayed(expireTask, holdMs);
+            main.postDelayed(expireTask, delayMs);
             if (view != null) view.postInvalidateOnAnimation();
         });
     }
@@ -704,6 +717,7 @@ public final class AgentOverlay {
         if (service.blackScreen != null) service.blackScreen.setOwner(null);
         shownHint = false;
         fadeOutAt = 0L;
+        expireAt = 0L;
         if (view != null) view.clearCursor();
         if (!attached || view == null || wm == null) {
             attached = false;

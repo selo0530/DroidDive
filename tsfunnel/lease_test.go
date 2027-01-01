@@ -60,8 +60,9 @@ func TestScreenLeaseControlBlocksOtherClientAndExpires(t *testing.T) {
 	if m["busy_by"] != "Bot A" {
 		t.Errorf("busy_by = %v, want Bot A", m["busy_by"])
 	}
-	if m["retry_after_ms"] != float64(25000) {
-		t.Errorf("retry_after_ms = %v, want 25000", m["retry_after_ms"])
+	wantFirstRem := float64((screenLeaseControlTTL - 5*time.Second).Milliseconds())
+	if m["retry_after_ms"] != wantFirstRem {
+		t.Errorf("retry_after_ms = %v, want %v", m["retry_after_ms"], wantFirstRem)
 	}
 	if m["hint"] == nil || m["hint"] == "" {
 		t.Errorf("busy result missing hint: %s", text)
@@ -119,7 +120,7 @@ func TestScreenLeaseControlBlocksOtherClientAndExpires(t *testing.T) {
 	if !ok {
 		t.Fatalf("status missing screen_lease: %s", stBText)
 	}
-	if leaseB["owner"] != "Bot A" || leaseB["mine"] != false || leaseB["in_flight"] != false || leaseB["expires_in_ms"] != float64(25000) {
+	if leaseB["owner"] != "Bot A" || leaseB["mine"] != false || leaseB["in_flight"] != false || leaseB["expires_in_ms"] != wantFirstRem {
 		t.Errorf("unexpected screen_lease for Bot B: %v", leaseB)
 	}
 
@@ -129,24 +130,25 @@ func TestScreenLeaseControlBlocksOtherClientAndExpires(t *testing.T) {
 		t.Errorf("screen_lease.mine for Bot A = %v, want true", leaseA["mine"])
 	}
 
-	// Sliding TTL: Bot A acts again at t=25s, extending the lease to t=55s.
+	// Sliding TTL: Bot A acts again, extending the lease by a fresh screenLeaseControlTTL.
 	clock.t = clock.t.Add(20 * time.Second)
 	if _, isErr := callTool(t, app, ctxA, "run", phoneRun(`phone.type("hi")`)); isErr {
 		t.Fatal("Bot A phone_type failed while holding lease")
 	}
 
-	// At t=35s (past the original 30s expiry), Bot B is still blocked with 20s left.
+	// 10s later, Bot B is still blocked with (screenLeaseControlTTL - 10s) left.
 	clock.t = clock.t.Add(10 * time.Second)
 	text, isErr = callTool(t, app, ctxB, "run", phoneRun(`phone.click("Go")`))
 	if !isErr {
 		t.Fatalf("Bot B should still be blocked after sliding renewal: %s", text)
 	}
-	if got := decode(t, text)["retry_after_ms"]; got != float64(20000) {
-		t.Errorf("retry_after_ms = %v, want 20000", got)
+	wantSlideRem := float64((screenLeaseControlTTL - 10*time.Second).Milliseconds())
+	if got := decode(t, text)["retry_after_ms"]; got != wantSlideRem {
+		t.Errorf("retry_after_ms = %v, want %v", got, wantSlideRem)
 	}
 
-	// At t=55s (30s after Bot A's last call), the lease expires and Bot B takes over.
-	clock.t = clock.t.Add(20 * time.Second)
+	// After the remaining TTL passes, the lease expires and Bot B takes over.
+	clock.t = clock.t.Add(screenLeaseControlTTL - 10*time.Second)
 	stFreeText, _ := callTool(t, app, ctxB, "status", nil)
 	if _, hasLease := decode(t, stFreeText)["screen_lease"]; hasLease {
 		t.Errorf("expired lease should not appear in status: %s", stFreeText)
@@ -168,26 +170,27 @@ func TestScreenLeaseReadShortHoldAndPromotion(t *testing.T) {
 	ctxA := withCaller(context.Background(), rpcCaller{ClientID: "client_a", ClientName: "Reader"})
 	ctxB := withCaller(context.Background(), rpcCaller{ClientID: "client_b", ClientName: "Driver"})
 
-	// A read-only start holds the screen for 10s so node_ids stay intact for a follow-up.
+	// A read-only start holds the screen for screenLeaseReadTTL so node_ids stay intact for a follow-up.
 	if text, isErr := callTool(t, app, ctxA, "screenshot", phoneTarget()); isErr {
 		t.Fatalf("Bot A get_tree failed: %s", text)
 	}
 	clock.t = clock.t.Add(3 * time.Second)
 	text, isErr := callTool(t, app, ctxB, "run", phoneRun(`phone.click("Send")`))
 	if !isErr {
-		t.Fatalf("Bot B should be blocked during 10s read hold: %s", text)
+		t.Fatalf("Bot B should be blocked during read hold: %s", text)
 	}
-	if got := decode(t, text)["retry_after_ms"]; got != float64(7000) {
-		t.Errorf("retry_after_ms = %v, want 7000", got)
+	wantReadRem := float64((screenLeaseReadTTL - 3*time.Second).Milliseconds())
+	if got := decode(t, text)["retry_after_ms"]; got != wantReadRem {
+		t.Errorf("retry_after_ms = %v, want %v", got, wantReadRem)
 	}
 
-	// After 10s total, the read hold expires and Bot B can take over.
-	clock.t = clock.t.Add(7 * time.Second)
+	// After screenLeaseReadTTL total, the read hold expires and Bot B can take over.
+	clock.t = clock.t.Add(screenLeaseReadTTL - 3*time.Second)
 	if text, isErr := callTool(t, app, ctxB, "screenshot", phoneTarget()); isErr {
-		t.Fatalf("Bot B get_tree should succeed after 10s read hold: %s", text)
+		t.Fatalf("Bot B get_tree should succeed after read hold: %s", text)
 	}
-	// Bot B promotes its read hold to a 30s control lease, then reads the screen again.
-	// The read must NOT shrink the 30s control lease back down to 10s.
+	// Bot B promotes its read hold to a control lease, then reads the screen again.
+	// The read must NOT shrink the control lease back down to read TTL.
 	clock.t = clock.t.Add(2 * time.Second)
 	if text, isErr := callTool(t, app, ctxB, "run", phoneRun(`phone.click("Send")`)); isErr {
 		t.Fatalf("Bot B click failed: %s", text)
@@ -200,10 +203,11 @@ func TestScreenLeaseReadShortHoldAndPromotion(t *testing.T) {
 	clock.t = clock.t.Add(15 * time.Second)
 	text, isErr = callTool(t, app, ctxA, "screenshot", phoneTarget())
 	if !isErr {
-		t.Fatalf("Bot A should still be blocked (control lease should remain 30s): %s", text)
+		t.Fatalf("Bot A should still be blocked (control lease should remain full TTL): %s", text)
 	}
-	if got := decode(t, text)["retry_after_ms"]; got != float64(15000) {
-		t.Errorf("retry_after_ms = %v, want 15000", got)
+	wantPromotedRem := float64((screenLeaseControlTTL - 15*time.Second).Milliseconds())
+	if got := decode(t, text)["retry_after_ms"]; got != wantPromotedRem {
+		t.Errorf("retry_after_ms = %v, want %v", got, wantPromotedRem)
 	}
 }
 
@@ -267,14 +271,14 @@ func TestScreenLeaseInFlightDoesNotExpire(t *testing.T) {
 		t.Fatal("Bot A phone_scroll failed")
 	}
 
-	// Idle TTL starts when the call finishes: 29s later still held, 30s later free.
-	advance(29 * time.Second)
+	// Idle TTL starts when the call finishes: 1s before expiry still held, at expiry free.
+	advance(screenLeaseControlTTL - time.Second)
 	if _, isErr := callTool(t, app, ctxB, "run", phoneRun(`phone.click("Next")`)); !isErr {
-		t.Fatal("Bot B should still be blocked 29s after Bot A finished")
+		t.Fatal("Bot B should still be blocked 1s before Bot A lease expiry")
 	}
 	advance(1 * time.Second)
 	if text, isErr := callTool(t, app, ctxB, "run", phoneRun(`phone.click("Next")`)); isErr {
-		t.Fatalf("Bot B should succeed 30s after Bot A finished: %s", text)
+		t.Fatalf("Bot B should succeed after Bot A lease expires: %s", text)
 	}
 }
 
@@ -399,8 +403,8 @@ func TestHTTPMultiBotScreenLeaseEndToEnd(t *testing.T) {
 		t.Fatalf("Beta Bot notifications failed: %v", m)
 	}
 
-	// After 30s idle, Beta Bot takes over cleanly.
-	clock.t = clock.t.Add(30 * time.Second)
+	// After idle expiry, Beta Bot takes over cleanly.
+	clock.t = clock.t.Add(screenLeaseControlTTL)
 	if m, isErr := postTool(tokBeta, "run", phoneRun(`phone.openApp("Calendar")`)); isErr {
 		t.Fatalf("Beta Bot open_app should succeed after expiry: %v", m)
 	}
@@ -470,14 +474,14 @@ func TestScreenLeaseForwardsCallerMetaToBridge(t *testing.T) {
 			t.Errorf("call %d went out as caller %q, want client_a", i, req.CallerID)
 		}
 	}
-	if seen[0].CallerName != "Muse" || seen[0].LeaseTTLMs != 10000 {
-		t.Errorf("read call meta = (%q, %d), want (Muse, 10000)", seen[0].CallerName, seen[0].LeaseTTLMs)
+	if seen[0].CallerName != "Muse" || seen[0].LeaseTTLMs != screenLeaseReadTTL.Milliseconds() {
+		t.Errorf("read call meta = (%q, %d), want (Muse, %d)", seen[0].CallerName, seen[0].LeaseTTLMs, screenLeaseReadTTL.Milliseconds())
 	}
-	if seen[1].CallerName != "Muse" || seen[1].LeaseTTLMs != 30000 {
-		t.Errorf("control call meta = (%q, %d), want (Muse, 30000)", seen[1].CallerName, seen[1].LeaseTTLMs)
+	if seen[1].CallerName != "Muse" || seen[1].LeaseTTLMs != screenLeaseControlTTL.Milliseconds() {
+		t.Errorf("control call meta = (%q, %d), want (Muse, %d)", seen[1].CallerName, seen[1].LeaseTTLMs, screenLeaseControlTTL.Milliseconds())
 	}
-	if seen[2].CallerName != "Muse" || seen[2].LeaseTTLMs != 30000 {
-		t.Errorf("post-control read meta = (%q, %d), want (Muse, 30000)", seen[2].CallerName, seen[2].LeaseTTLMs)
+	if seen[2].CallerName != "Muse" || seen[2].LeaseTTLMs != screenLeaseControlTTL.Milliseconds() {
+		t.Errorf("post-control read meta = (%q, %d), want (Muse, %d)", seen[2].CallerName, seen[2].LeaseTTLMs, screenLeaseControlTTL.Milliseconds())
 	}
 	if seen[3].CallerName != "Muse" || seen[3].LeaseTTLMs != 0 {
 		t.Errorf("non-screen call meta = (%q, %d), want (Muse, 0)", seen[3].CallerName, seen[3].LeaseTTLMs)
@@ -610,7 +614,7 @@ func TestReleaseLeavesACallInFlightAlone(t *testing.T) {
 	if finish(true) {
 		t.Error("the release took the screen from a client that went on using it")
 	}
-	if snap := lease.snapshot("client_a"); snap == nil || snap.InFlight || *snap.ExpiresInMs != 30_000 {
+	if snap := lease.snapshot("client_a"); snap == nil || snap.InFlight || *snap.ExpiresInMs != screenLeaseControlTTL.Milliseconds() {
 		t.Fatalf("lease after the release = %+v", snap)
 	}
 

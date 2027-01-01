@@ -10,12 +10,12 @@ import (
 
 const (
 	// screenLeaseControlTTL is how long a client keeps the phone screen after
-	// a screen-mutating tool finishes, covering the think time between steps.
-	screenLeaseControlTTL = 30 * time.Second
-	// screenLeaseReadTTL is a short hold after a screen-reading tool (get_tree,
-	// screenshot, wait) so another client does not invalidate node_ids or
-	// screenshot dimensions before the reader follows up.
-	screenLeaseReadTTL = 10 * time.Second
+	// a screen-mutating tool finishes, covering longer LLM reasoning/think pauses.
+	screenLeaseControlTTL = 3 * time.Minute
+	// screenLeaseReadTTL is the hold after a screen-reading tool (get_tree,
+	// screenshot, dive_delta, vision_frame) so another client does not invalidate
+	// node_ids or drop the control indicator while the agent plans the next step.
+	screenLeaseReadTTL = 60 * time.Second
 
 	maxOwnerNameRunes = 64
 )

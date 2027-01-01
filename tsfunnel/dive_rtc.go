@@ -146,7 +146,7 @@ func (a *App) handleDiveRTC(w http.ResponseWriter, r *http.Request) {
 				cmd.Args = map[string]any{}
 			}
 			go func() {
-				res, callErr := a.callPhoneRPCWithMeta(sessionCtx, action, cmd.Args, caller, 30000)
+				res, callErr := a.callPhoneRPCWithMeta(sessionCtx, action, cmd.Args, caller, screenLeaseControlTTL.Milliseconds())
 				resp := map[string]any{"id": cmd.ID, "type": "ack"}
 				if callErr != nil {
 					resp["error"] = callErr.Error()
