@@ -316,13 +316,15 @@ public final class AgentOverlay {
 
     private final Runnable expireTask = this::beginFadeOut;
     private final Runnable detachTask = this::detachNow;
-    private final Runnable retryAttachTask = () -> {
+    private final Runnable retryAttachTask = this::retryAttach;
+
+    private void retryAttach() {
         String owner = retryOwner;
         retryOwner = null;
         if (owner != null && !browser && service.blackScreen == null && Prefs.showOverlayEnabled(service)) {
             show(owner, false, false);
         }
-    };
+    }
 
     public AgentOverlay(PhoneAccessibilityService service) {
         this.service = service;
