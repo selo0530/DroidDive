@@ -303,17 +303,26 @@ public final class AgentOverlay {
     private Runnable browserArrival;
     private boolean attached;
     private long retryAttachAt;
-    private boolean suppressed;
+    private int suppressDepth;
 
+    private int activeActions;
     private boolean inFlight;
     private boolean visible;
     private long shownAt;
     private long fadeOutAt;
     private long activeUntil;
     private long expireAt;
+    private String retryOwner;
 
     private final Runnable expireTask = this::beginFadeOut;
     private final Runnable detachTask = this::detachNow;
+    private final Runnable retryAttachTask = () -> {
+        String owner = retryOwner;
+        retryOwner = null;
+        if (owner != null && !browser && service.blackScreen == null && Prefs.showOverlayEnabled(service)) {
+            show(owner, false, false);
+        }
+    };
 
     public AgentOverlay(PhoneAccessibilityService service) {
         this.service = service;
@@ -331,52 +340,85 @@ public final class AgentOverlay {
     public void onActionStart(String callerName, String action) {
         String owner = sanitizeOwner(service, callerName);
         shownHint = true;
-        main.post(() -> show(owner, false));
+        main.post(() -> show(owner, false, true));
     }
 
     // The resumed viewer owns the glow's lifetime and supplies the interactive label.
     // Rechecking a held watch must not restart the shimmer or lift its energy.
     void showBrowser(String owner) {
         // The phone keeps the indicator through the idle part of its lease and its fade.
-        if (browser ? attached : visible || inFlight) return;
-        show(owner, true);
+        if (browser ? isWindowAttached() : visible || inFlight) return;
+        show(owner, true, false);
     }
 
-    private void show(String owner, boolean watching) {
+    private void show(String owner, boolean watching, boolean countAction) {
         main.removeCallbacks(expireTask);
         main.removeCallbacks(detachTask);
+        main.removeCallbacks(retryAttachTask);
+        retryOwner = null;
         long now = SystemClock.uptimeMillis();
-        inFlight = !watching;
-        activeUntil = inFlight ? now + ACTION_MIN_MS : 0L;
-        fadeOutAt = 0L;
-        boolean fresh = !visible || browser != watching;
-        if (fresh) {
-            visible = true;
-            shownAt = now;
-            expireAt = 0L;
+        if (watching) {
+            activeActions = 0;
+            inFlight = false;
+            activeUntil = 0L;
+        } else {
+            if (countAction) activeActions++;
+            inFlight = activeActions > 0;
+            activeUntil = now + ACTION_MIN_MS;
         }
-        shownHint = true;
+        boolean wasFading = fadeOutAt > 0L;
+        boolean wasAttached = isWindowAttached();
+        fadeOutAt = 0L;
+        boolean fresh = !visible || browser != watching || !wasAttached;
         currentOwner = owner;
         browser = watching;
         if (!watching) cancelBrowserArrival();
         if (service.blackScreen != null) {
+            if (fresh || wasFading || expireAt <= now) {
+                shownAt = now;
+                expireAt = 0L;
+            }
+            visible = true;
             service.blackScreen.setOwner(owner);
             shownHint = false;
             return;
         }
         ensureAttached();
-        if (!attached) {
+        if (!isWindowAttached()) {
+            visible = false;
             shownHint = false;
+            if (!watching) {
+                retryOwner = owner;
+                long delay = Math.max(150L, retryAttachAt - SystemClock.uptimeMillis() + 50L);
+                main.postDelayed(retryAttachTask, delay);
+            }
             return;
         }
-        if (fresh) view.resetForShow(now);
+        if (fresh) {
+            visible = true;
+            shownAt = now;
+            if (countAction || watching || expireAt <= now) {
+                expireAt = 0L;
+            }
+        } else if (wasFading || expireAt <= now) {
+            expireAt = 0L;
+        }
+        shownHint = true;
+        if (fresh || !wasAttached) view.resetForShow(now);
         view.setOwner(owner);
-        view.setVisibility(suppressed ? View.INVISIBLE : View.VISIBLE);
+        view.setVisibility(suppressDepth > 0 ? View.INVISIBLE : View.VISIBLE);
+        view.invalidate();
         view.postInvalidateOnAnimation();
+        if (!watching && !inFlight) {
+            long delayMs = expireAt > now ? (expireAt - now) : DEFAULT_IDLE_TTL_MS;
+            if (expireAt <= now) expireAt = now + delayMs;
+            main.postDelayed(expireTask, Math.max(1L, delayMs));
+        }
     }
 
     void hideBrowser() {
         if (!browser) return;
+        activeActions = 0;
         inFlight = false;
         detachNow();
     }
@@ -394,7 +436,7 @@ public final class AgentOverlay {
 
     /** UI thread. A browser action must never wait for the cursor. */
     void browserPoint(int x, int y, int scroll) {
-        if (!browser || !visible || !attached || suppressed) return;
+        if (!browser || !visible || !isWindowAttached() || suppressDepth > 0) return;
         // If inputs arrive faster than the glide, land the previous one before moving on.
         if (browserArrival != null) {
             main.removeCallbacks(browserArrival);
@@ -403,7 +445,7 @@ public final class AgentOverlay {
         long duration = startGlide(x, y, false, 0, 0, 0, 0);
         browserArrival = () -> {
             browserArrival = null;
-            if (!browser || !shownHint || suppressed) return;
+            if (!browser || !shownHint || suppressDepth > 0) return;
             long now = SystemClock.uptimeMillis();
             if (scroll == 0) view.cursorPress(now, x, y, PRESS_DOWN_MS);
             else view.cursorNudge(now, x, y, 0, Math.signum(scroll));
@@ -422,20 +464,29 @@ public final class AgentOverlay {
         final long holdMs = leaseTtlMs > 0 ? leaseTtlMs : DEFAULT_IDLE_TTL_MS;
         main.post(() -> {
             if (browser) return; // A late phone lease expiry cannot end a watch.
-            inFlight = false;
-            if (!visible) return;
             long now = SystemClock.uptimeMillis();
-            long delayMs;
             if (explicitRelease) {
+                main.removeCallbacks(retryAttachTask);
+                retryOwner = null;
+                activeActions = 0;
+                inFlight = false;
+                if (!visible) return;
                 expireAt = now + 1L;
-                delayMs = 1L;
-            } else {
-                long candidate = now + holdMs;
-                if (candidate > expireAt) expireAt = candidate;
-                delayMs = Math.max(1L, expireAt - now);
+                main.removeCallbacks(expireTask);
+                main.postDelayed(expireTask, 1L);
+                if (view != null) view.postInvalidateOnAnimation();
+                return;
             }
+            if (activeActions > 0) activeActions--;
+            inFlight = activeActions > 0;
+            long candidate = now + holdMs;
+            if (candidate > expireAt) expireAt = candidate;
+            if (!visible) return;
             main.removeCallbacks(expireTask);
-            main.postDelayed(expireTask, delayMs);
+            if (!inFlight) {
+                long delayMs = Math.max(1L, expireAt - now);
+                main.postDelayed(expireTask, delayMs);
+            }
             if (view != null) view.postInvalidateOnAnimation();
         });
     }
@@ -443,8 +494,12 @@ public final class AgentOverlay {
     /** Removes the overlay right away (pause, revoke, sensitive app, or the setting turned off). */
     public void hideNow() {
         shownHint = false;
+        suppressedHint = false;
         main.post(() -> {
             main.removeCallbacks(expireTask);
+            main.removeCallbacks(retryAttachTask);
+            retryOwner = null;
+            activeActions = 0;
             inFlight = false;
             detachNow();
         });
@@ -455,14 +510,23 @@ public final class AgentOverlay {
      * app screen without the glow, the label or the cursor.
      */
     public void suppressForScreenshot(boolean suppress) {
-        suppressedHint = suppress;
+        if (suppress) suppressedHint = true;
         final boolean[] wasAttached = new boolean[1];
         Runnable apply = () -> {
-            suppressed = suppress;
-            wasAttached[0] = attached;
-            if (view != null && attached) {
-                view.setVisibility(suppress || service.blackScreen != null ? View.INVISIBLE : View.VISIBLE);
-                if (!suppress) view.postInvalidateOnAnimation();
+            if (suppress) {
+                suppressDepth++;
+            } else if (suppressDepth > 0) {
+                suppressDepth--;
+            }
+            boolean hidden = suppressDepth > 0;
+            suppressedHint = hidden;
+            wasAttached[0] = isWindowAttached();
+            if (view != null && wasAttached[0]) {
+                view.setVisibility(hidden || service.blackScreen != null ? View.INVISIBLE : View.VISIBLE);
+                if (!hidden && visible) {
+                    view.invalidate();
+                    view.postInvalidateOnAnimation();
+                }
             }
         };
         if (Looper.myLooper() == Looper.getMainLooper()) {
@@ -587,7 +651,7 @@ public final class AgentOverlay {
     }
 
     private long startGlide(float x, float y, boolean hasKeep, float kl, float kt, float kr, float kb) {
-        if (!visible || suppressed || !attached || view == null) return 0L;
+        if (!visible || suppressDepth > 0 || !isWindowAttached()) return 0L;
         return view.cursorGlide(SystemClock.uptimeMillis(), x, y, hasKeep, kl, kt, kr, kb);
     }
 
@@ -647,11 +711,13 @@ public final class AgentOverlay {
             if (view != null) view.setVisibility(View.INVISIBLE);
         } else if (visible && fadeOutAt == 0 && Prefs.showOverlayEnabled(service)) {
             ensureAttached();
-            if (attached) {
+            if (isWindowAttached()) {
                 shownHint = true;
                 view.resetForShow(SystemClock.uptimeMillis());
                 view.setOwner(currentOwner);
-                view.setVisibility(suppressed ? View.INVISIBLE : View.VISIBLE);
+                view.setVisibility(suppressDepth > 0 ? View.INVISIBLE : View.VISIBLE);
+                view.invalidate();
+                view.postInvalidateOnAnimation();
             }
         } else {
             detachNow();
@@ -672,10 +738,21 @@ public final class AgentOverlay {
         if (view != null) view.postInvalidateOnAnimation();
     }
 
+    /** Main thread: true only when WindowManager currently owns the attached overlay view. */
+    private boolean isWindowAttached() {
+        return attached && view != null && view.getParent() != null;
+    }
+
     private void ensureAttached() {
-        if (attached || wm == null || SystemClock.uptimeMillis() < retryAttachAt) return;
+        if (isWindowAttached()) return;
+        if (attached) {
+            // WindowManager detached the view externally; recreate a clean view.
+            attached = false;
+            view = null;
+        }
+        if (wm == null || SystemClock.uptimeMillis() < retryAttachAt) return;
         try {
-            if (view == null) view = new OverlayView(service);
+            if (view == null || view.getParent() != null) view = new OverlayView(service);
             WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
                     WindowManager.LayoutParams.MATCH_PARENT,
                     WindowManager.LayoutParams.MATCH_PARENT,
@@ -701,25 +778,31 @@ public final class AgentOverlay {
             }
             wm.addView(view, lp);
             attached = true;
+            retryAttachAt = 0L;
         } catch (Throwable t) {
-            retryAttachAt = SystemClock.uptimeMillis() + 5000;
-            Log.w(TAG, "Could not attach AgentOverlay: " + t.getClass().getSimpleName());
+            retryAttachAt = SystemClock.uptimeMillis() + 300L;
+            Log.w(TAG, "Could not attach AgentOverlay: " + t.getClass().getSimpleName() + ": " + t.getMessage());
             attached = false;
+            view = null;
         }
     }
 
     private void detachNow() {
         main.removeCallbacks(detachTask);
+        main.removeCallbacks(retryAttachTask);
+        retryOwner = null;
         visible = false;
         currentOwner = null;
         browser = false;
+        activeActions = 0;
+        inFlight = false;
         cancelBrowserArrival();
         if (service.blackScreen != null) service.blackScreen.setOwner(null);
         shownHint = false;
         fadeOutAt = 0L;
         expireAt = 0L;
         if (view != null) view.clearCursor();
-        if (!attached || view == null || wm == null) {
+        if ((!attached && (view == null || view.getParent() == null)) || view == null || wm == null) {
             attached = false;
             return;
         }
@@ -729,6 +812,7 @@ public final class AgentOverlay {
             try {
                 wm.removeView(view);
             } catch (Throwable ignored2) {
+                view = null;
             }
         } finally {
             attached = false;
@@ -1222,6 +1306,24 @@ public final class AgentOverlay {
         protected void onAttachedToWindow() {
             super.onAttachedToWindow();
             geometryDirty = true;
+            if (visible && suppressDepth == 0) postInvalidateOnAnimation();
+        }
+
+        @Override
+        protected void onDetachedFromWindow() {
+            super.onDetachedFromWindow();
+            if (AgentOverlay.this.view == this) {
+                attached = false;
+            }
+        }
+
+        @Override
+        protected void onWindowVisibilityChanged(int visibility) {
+            super.onWindowVisibilityChanged(visibility);
+            if (visibility == View.VISIBLE && visible && suppressDepth == 0) {
+                invalidate();
+                postInvalidateOnAnimation();
+            }
         }
 
         private void updateGeometry(int w, int h) {
@@ -1414,7 +1516,7 @@ public final class AgentOverlay {
 
         @Override
         protected void onDraw(Canvas canvas) {
-            if (!visible || suppressed) return;
+            if (!visible || suppressDepth > 0) return;
             int w = getWidth();
             int h = getHeight();
             if (w <= 0 || h <= 0) return;

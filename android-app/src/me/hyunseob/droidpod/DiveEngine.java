@@ -117,7 +117,7 @@ final class DiveEngine {
         boolean includeTree = p.optBoolean("include_tree", true);
         String callerId = p.optString(RpcDispatcher.PARAM_CALLER_ID, "");
 
-        ax.guardScreen(true, deadline);
+        ax.guardScreen(false, deadline);
 
         long currentRev = ax.currentUiRevision();
         boolean changed = sinceRev <= 0L || currentRev > sinceRev;
@@ -227,6 +227,11 @@ final class DiveEngine {
         if (ops.length() > MAX_BATCH_OPS) {
             throw BridgeException.notSent("invalid_args", "ops supports at most " + MAX_BATCH_OPS + " items.");
         }
+
+        if (BrowserDisplay.privateScreen()) {
+            throw BridgeException.guarded("protected_ui", "The on-device browser is private.");
+        }
+        ax.guardScreen(false, deadline);
 
         // Optimistic scene_rev guard: abort before sending any input if screen already changed.
         long actualRev = ax.currentUiRevision();

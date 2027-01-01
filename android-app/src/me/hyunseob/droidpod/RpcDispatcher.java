@@ -39,12 +39,12 @@ final class RpcDispatcher {
             "click", "type", "clipboard", "files", "scroll", "drag", "pinch", "key", "global_action", "open_app",
             "open_url", "notification_action", "reply_notification", "read_list", "update", "dive_act"));
     private static final Set<String> OVERLAY_ACTIONS = new HashSet<>(Arrays.asList(
-            "get_tree", "read_text", "screenshot", "wait", "click", "type", "clipboard", "scroll", "drag", "pinch", "key", "global_action",
+            "get_tree", "read_text", "find", "screenshot", "wait", "click", "type", "clipboard", "scroll", "drag", "pinch", "key", "global_action",
             "open_app", "open_url", "notification_action", "read_list", "update", "dive_act", "dive_delta", "vision_frame"));
 
     /** Actions that capture or touch whatever is on screen right now. */
     private static final Set<String> SCREEN_INPUTS = new HashSet<>(Arrays.asList(
-            "screenshot", "click", "type", "clipboard", "scroll", "drag", "pinch", "key", "read_list", "dive_act", "vision_frame"));
+            "screenshot", "click", "type", "clipboard", "scroll", "drag", "pinch", "key", "read_list", "vision_frame"));
     // The condition can clear before the input returns; the original refusal still ends the hold.
     private static final Set<String> HOLD_CANCELLATIONS = new HashSet<>(Arrays.asList(
             "paused", "screen_off", "device_locked", "blocked_app", "protected_ui", "blocked_notification"));
@@ -236,10 +236,10 @@ final class RpcDispatcher {
                     hold.checkWindow(null);
                 }
             }
+            if (overlayStarted) finishOverlay(ax, result, leaseTtlMs);
             busyWith = "";
             inputLock.unlock();
         }
-        if (overlayStarted) finishOverlay(ax, result, leaseTtlMs);
         journalEnd(entry, result);
         return result;
     }

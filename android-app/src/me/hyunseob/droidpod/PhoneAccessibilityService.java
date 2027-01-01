@@ -264,11 +264,15 @@ public class PhoneAccessibilityService extends AccessibilityService {
         dismissBlackScreen(blackScreen);
         super.onServiceConnected();
         PhoneAccessibilityService previous = instance;
-        if (previous != null) previous.removeBrowserPip();
+        if (previous != null) {
+            previous.removeBrowserPip();
+            if (previous != this) previous.hideIndicator();
+        }
         instance = this;
         Diagnostics.record(this, Diagnostics.Event.ACCESS_CONNECTED);
         BridgeService.accessibilityChanged();
         updateHardwarePause();
+        if (overlay != null) overlay.destroy();
         overlay = new AgentOverlay(this);
         if (Build.VERSION.SDK_INT >= 29) {
             browserPip = new BrowserPipOverlay(this);
