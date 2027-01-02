@@ -1,10 +1,10 @@
 {
-  "versionName": "1.0.6",
-  "versionCode": 7,
-  "releaseDate": "2027-01-01",
-  "apkUrl": "https://github.com/selo0530/DroidDive/releases/download/v1.0.6/DroidDive-v1.0.6-arm64.apk",
-  "sha256": "5e485deab18aafdf76641f8a9846badd4bc0978ed22d853b786b225a9c28c7f7",
-  "apkSizeBytes": 205875757,
-  "changelog": "v1.0.6: Fixed missing edge glow and controlling pill by detecting external WindowManager detach, recreating clean overlay views with 300ms auto-retry, reference-counting active actions and screenshot suppression, serializing finishOverlay before unlocking inputLock, and aligning Phase 2 dive_act/dive_delta guards.",
-  "changelogKo": "v1.0.6: 일반 앱 조작 중 글로우와 하단 제어중 표시가 아예 뜨지 않던 문제 수정 — 외부 윈도우 분리 감지 및 300ms 자동 재부착, 동시 작업/스크린샷 숨김 참조 카운팅, 연속 작업 간 오버레이 해제 레이스 해결, Phase 2 act/dive_delta 가드 정비."
+  "versionName": "1.0.7",
+  "versionCode": 8,
+  "releaseDate": "2027-01-02",
+  "apkUrl": "https://github.com/selo0530/DroidDive/releases/download/v1.0.7/DroidDive-v1.0.7-arm64.apk",
+  "sha256": "164332d221e62efe33462e3f0e7c68c6bfa392a3b5cc8575b2ff86091c44f7ee",
+  "apkSizeBytes": 205875871,
+  "changelog": "v1.0.7: Added two Android Quick Settings tiles — Black screen shortcut and Phase 3 Live Vision toggle — with automatic shade collapse, transparent MediaProjection consent handling, and live tile state sync.",
+  "changelogKo": "v1.0.7: 빠른 설정창(Quick Settings) 타일 2종 추가 — 1) 블랙 스크린 숏컷, 2) Phase 3 켜기/끄기 숏컷. 다른 앱 화면에서도 DroidDive로 이동하지 않고 바로 실행되며 타일 상태가 실시간 동기화됩니다."
 }
