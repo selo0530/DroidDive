@@ -229,6 +229,7 @@ public class BridgeService extends Service {
         }
         BridgeService svc = instance;
         if (svc != null) svc.postStatus();
+        QuickTiles.requestUpdate(app);
         ControlClient.controlPool.execute(() -> ControlClient.syncControl(app));
     }
 

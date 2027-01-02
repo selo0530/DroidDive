@@ -158,6 +158,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         blackScreen = screen;
         overlay.curtainChanged();
         updateHardwarePause();
+        QuickTiles.requestUpdate(this);
         return true;
     }
 
@@ -197,6 +198,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         }
         updateHardwarePause();
         BrowserDisplay.refresh();
+        QuickTiles.requestUpdate(this);
     }
 
     static void dismissBlackScreenNow() {
@@ -285,6 +287,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         if (!BridgeState.get().serviceRunning) {
             BridgeService.ensureStarted(this);
         }
+        QuickTiles.requestUpdate(this);
     }
 
     void updateHardwarePause() {
@@ -427,6 +430,7 @@ public class PhoneAccessibilityService extends AccessibilityService {
         if (instance != this) return;
         instance = null;
         BridgeService.accessibilityChanged();
+        QuickTiles.requestUpdate(this);
     }
 
     @Override

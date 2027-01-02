@@ -671,4 +671,15 @@
     <string name="toast_live_vision_off">Phase 3 라이브 비전이 허용되지 않았습니다.</string>
     <string name="toast_live_vision_stopped">Phase 3 라이브 비전을 중지했습니다. Phase 2 모드로 전환됩니다.</string>
     <string name="dive_version_badge">v%1$s</string>
+
+    <!-- 빠른 설정 타일 -->
+    <string name="tile_black_screen_label">블랙 스크린</string>
+    <string name="tile_phase3_label">Phase 3 켜기</string>
+    <string name="tile_state_on">켜짐</string>
+    <string name="tile_state_off">꺼짐</string>
+    <string name="tile_state_waiting">승인 대기 중…</string>
+    <string name="tile_paused">일시정지됨</string>
+    <string name="tile_paused_toast">Phase 3을 켜려면 먼저 DroidDive 일시정지를 해제하세요.</string>
+    <string name="tile_accessibility_needed">접근성 필요</string>
+    <string name="tile_requires_android_13">Android 13+</string>
 </resources>

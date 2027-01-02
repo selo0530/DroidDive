@@ -49,6 +49,7 @@ final class LiveVisionCapture {
     private static final int H264_BITRATE = 1_200_000;
 
     private static final Object LOCK = new Object();
+    private static volatile Context appContext;
     private static volatile boolean active;
     private static volatile boolean consentPending;
     private static volatile int captureWidth;
@@ -85,9 +86,11 @@ final class LiveVisionCapture {
     static void markConsentPending(boolean pending) {
         consentPending = pending;
         BridgeState.update(bs -> {});
+        QuickTiles.requestUpdate(appContext);
     }
 
     static void onForegroundReady(Context ctx) {
+        if (ctx != null) appContext = ctx.getApplicationContext();
         CountDownLatch latch;
         synchronized (LOCK) {
             latch = fgLatch;
@@ -101,10 +104,12 @@ final class LiveVisionCapture {
 
     static boolean startFromConsent(Context ctx, int resultCode, Intent data) {
         consentPending = false;
+        Context app = ctx.getApplicationContext();
+        appContext = app;
         if (resultCode != Activity.RESULT_OK || data == null) {
+            QuickTiles.requestUpdate(app);
             return false;
         }
-        Context app = ctx.getApplicationContext();
         stop(app);
 
         CountDownLatch latch = new CountDownLatch(1);
@@ -213,6 +218,7 @@ final class LiveVisionCapture {
             startH264LoopbackServer(dpi);
             DirtyRegionEncoder.clearAll();
             BridgeState.update(bs -> {});
+            QuickTiles.requestUpdate(app);
             Log.i(TAG, "Live Vision (Phase 3) started at " + w + "x" + h);
             return true;
         } catch (Throwable t) {
@@ -223,6 +229,7 @@ final class LiveVisionCapture {
     }
 
     static void stop(Context ctx) {
+        if (ctx != null) appContext = ctx.getApplicationContext();
         teardown(true);
         if (ctx != null) {
             try {
@@ -269,6 +276,7 @@ final class LiveVisionCapture {
         }
         DirtyRegionEncoder.clearAll();
         BridgeState.update(bs -> {});
+        QuickTiles.requestUpdate(appContext);
     }
 
     /** Returns a mutable copy of the latest Live Vision frame, or null if inactive/not yet ready. */

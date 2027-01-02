@@ -685,4 +685,15 @@
     <string name="toast_live_vision_off">Phase 3 Live Vision was not enabled.</string>
     <string name="toast_live_vision_stopped">Phase 3 Live Vision stopped. Using Phase 2.</string>
     <string name="dive_version_badge">v%1$s</string>
+
+    <!-- Quick Settings tiles -->
+    <string name="tile_black_screen_label">Black screen</string>
+    <string name="tile_phase3_label">Phase 3 Vision</string>
+    <string name="tile_state_on">On</string>
+    <string name="tile_state_off">Off</string>
+    <string name="tile_state_waiting">Waiting…</string>
+    <string name="tile_paused">Paused</string>
+    <string name="tile_paused_toast">Resume DroidDive access before enabling Phase 3.</string>
+    <string name="tile_accessibility_needed">Enable Accessibility</string>
+    <string name="tile_requires_android_13">Android 13+</string>
 </resources>
